@@ -90,7 +90,7 @@ func TestTCPPingOpenPort(t *testing.T) {
 		t.Errorf("sent=%d recv=%d", sent, len(rtts))
 	}
 	st := buildStats("127.0.0.1", "tcp", sent, rtts)
-	if st.LossPct != 0 || st.Max <= 0 {
+	if st.LossPct != 0 || st.Max < 0 { // на Windows loopback-замер может быть ровно 0 из-за разрешения таймера
 		t.Errorf("%+v", st)
 	}
 }
