@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="{{ .Lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t "rep.title" }}</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --fg:#1c2330; --muted:#6b7585; --line:#e3e6ec;
+  --good:#1f9d55; --mid:#d69e2e; --bad:#d64545; --blue:#3b82c4; --grey:#b8bfcb; --accent:#2563eb; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1d2128; --fg:#e6e9ef; --muted:#98a2b3; --line:#2b313b; --grey:#4a5261; } }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width: 1100px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+.muted { color: var(--muted); }
+table { width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+th { color:var(--muted); font-weight:500; font-size:12px; }
+.scroll { overflow-x:auto; }
+tr.own td { background: color-mix(in srgb, var(--good) 12%, transparent); font-weight:600; }
+.good { color:var(--good); } .mid { color:var(--mid); } .bad { color:var(--bad); }
+.advice { border-left:4px solid var(--accent); padding:8px 12px; margin:0 0 10px; background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius:0 8px 8px 0; }
+.advice.warn { border-color:var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.advice.info { border-color:var(--grey); background: transparent; }
+.advice.watch { border-color:var(--mid); background: color-mix(in srgb, var(--mid) 8%, transparent); }
+.advice .tag { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+.advice ul { margin:6px 0 0; padding-left:18px; color:var(--muted); }
+.chart { display:flex; align-items:flex-end; gap:6px; height:160px; padding-top:8px; }
+.col { flex:1; min-width:18px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+.col .b { width:100%; border-radius:4px 4px 0 0; background:var(--grey); }
+.col.allowed .b { background:var(--blue); }
+.col.own .b { background:var(--good); }
+.col .v { font-size:10px; color:var(--muted); }
+.col .l { font-size:12px; margin-top:4px; }
+.col .d { font-size:9px; color:var(--mid); height:11px; }
+.warnbox { border:1px solid var(--mid); border-radius:8px; padding:8px 12px; margin-bottom:16px; }
+footer { color:var(--muted); font-size:12px; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+<h1>{{ t "rep.title" }}</h1>
+<div class="sub">{{ t "rep.generated" (timefull .Now) }}{{ if .Latest }}{{ if .Latest.Adapter }} · {{ t "rep.adapter" }}: {{ .Latest.Adapter }}{{ end }}{{ end }}</div>
+
+{{ if not .Latest }}
+<div class="card muted">{{ t "tray.status.none" }}</div>
+{{ else }}
+
+{{ if .Latest.Limited }}<div class="warnbox">{{ t "rep.limited" }}</div>{{ end }}
+
+<section class="card">
+<h2>{{ t "rep.connection" }}</h2>
+{{ with .Latest.Conn }}
+<div>{{ t "rep.conn.line" .SSID (band .Band) .Channel .Width .RSSI .RxMbps .TxMbps }}</div>
+{{ else }}<div class="muted">{{ t "rep.notconnected" }}</div>{{ end }}
+</section>
+
+<section class="card">
+<h2>{{ t "rep.advice" }}</h2>
+{{ range .Advice }}
+<div class="advice {{ level . }}">
+  <span class="tag">{{ if not .Confirmed }}{{ t "rep.advice.watch" .Seen .Of 3 }}{{ else if eq .Level 2 }}{{ t "rep.advice.warn" }}{{ else if eq .Level 0 }}{{ t "rep.advice.info" }}{{ else }}{{ t "rep.advice.confirmed" }}{{ end }}</span>
+  <div><strong>{{ msg .Title }}</strong></div>
+  {{ if .Details }}<ul>{{ range .Details }}<li>{{ msg . }}</li>{{ end }}</ul>{{ end }}
+</div>
+{{ else }}<div class="muted">{{ t "rep.advice.none" }}</div>{{ end }}
+</section>
+
+<section class="card">
+<h2>{{ t "rep.channels" }}</h2>
+<div class="muted" style="margin-bottom:8px">{{ t "rep.channels.hint" }}</div>
+<h3 style="font-size:13px;margin:12px 0 0">{{ t "rep.channels.24" }}</h3>
+{{ if .HasBars24 }}
+<div class="chart">{{ range .Bars24 }}<div class="col{{ if .Allowed }} allowed{{ end }}{{ if .Own }} own{{ end }}" title="{{ .Value }}"><div class="v">{{ .Value }}</div><div class="b" style="height:{{ printf "%.0f" .Percent }}%"></div><div class="l">{{ .Label }}</div></div>{{ end }}</div>
+{{ else }}<div class="muted">{{ t "rep.channels.none" }}</div>{{ end }}
+<h3 style="font-size:13px;margin:16px 0 0">{{ t "rep.channels.5" }}</h3>
+{{ if .HasBars5 }}
+<div class="chart">{{ range .Bars5 }}<div class="col{{ if .Allowed }} allowed{{ end }}{{ if .Own }} own{{ end }}" title="{{ .Value }}"><div class="v">{{ .Value }}</div><div class="b" style="height:{{ printf "%.0f" .Percent }}%"></div><div class="l">{{ .Label }}</div><div class="d">{{ if .DFS }}{{ t "dfs" }}{{ end }}</div></div>{{ end }}</div>
+{{ else }}<div class="muted">{{ t "rep.channels.none" }}</div>{{ end }}
+</section>
+
+<section class="card">
+<h2>{{ t "rep.neighbors" }}</h2>
+<div class="muted" style="margin-bottom:8px">{{ t "rep.neighbors.count" (len .Neighbors) .OwnCount }}</div>
+<div class="scroll"><table>
+<tr><th>{{ t "th.ssid" }}</th><th>{{ t "th.bssid" }}</th><th>{{ t "th.band" }}</th><th>{{ t "th.channel" }}</th><th>{{ t "th.width" }}</th><th>{{ t "th.rssi" }}</th><th>{{ t "th.phy" }}</th><th>{{ t "th.load" }}</th><th>{{ t "th.security" }}</th><th>{{ t "th.own" }}</th></tr>
+{{ range .Neighbors }}<tr{{ if .Own }} class="own"{{ end }}>
+<td>{{ ssid . }}</td><td>{{ if .BSSID }}{{ .BSSID }}{{ else }}—{{ end }}</td><td>{{ band .Band }}</td><td>{{ .Channel }}</td><td>{{ .Width }}</td>
+<td class="{{ rssiClass .RSSI }}">{{ .RSSI }} dBm</td><td>{{ .PHY }}</td><td>{{ load . }}</td><td class="{{ seccls . }}">{{ sec . }}</td><td>{{ if .Own }}{{ t "yes" }}{{ end }}</td></tr>
+{{ end }}
+</table></div>
+</section>
+
+<section class="card">
+<h2>{{ t "rep.quality" }}</h2>
+{{ if .Pings }}
+<table>
+<tr><th>{{ t "th.target" }}</th><th>{{ t "th.avg" }}</th><th>{{ t "th.max" }}</th><th>{{ t "th.jitter" }}</th><th>{{ t "th.loss" }}</th></tr>
+{{ range .Pings }}<tr><td>{{ .Name }}</td>{{ if .S.Recv }}<td>{{ f1 .S.Avg }} ms</td><td>{{ f1 .S.Max }} ms</td><td>{{ f1 .S.Jitter }} ms</td>{{ else }}<td>—</td><td>—</td><td>—</td>{{ end }}<td>{{ f0 .S.LossPct }}%</td></tr>{{ end }}
+</table>
+{{ else }}<div class="muted">{{ t "rep.quality.none" }}</div>{{ end }}
+<h3 style="font-size:13px;margin:16px 0 4px">{{ t "rep.speed" }}</h3>
+{{ with .Speed }}{{ if .Err }}<div class="bad">{{ .Err }}</div>{{ else }}<div>{{ t "rep.speed.line" .DownMbps .UpMbps (time .Time) }}</div>{{ end }}
+{{ else }}<div class="muted">{{ t "rep.speed.none" }}</div>{{ end }}
+</section>
+
+<section class="card">
+<h2>{{ t "rep.history" }}</h2>
+<div class="muted" style="margin-bottom:8px">{{ t "rep.history.hint" }}</div>
+<div class="scroll"><table>
+<tr><th>{{ t "th.time" }}</th><th>{{ t "th.channel" }}</th><th>{{ t "th.rssi" }}</th><th>{{ t "th.nets" }}</th><th>{{ t "th.score24" }}</th><th>{{ t "th.score5" }}</th><th>{{ t "th.ping" }}</th></tr>
+{{ range .Rows }}<tr>
+<td>{{ time .Time }}</td>
+<td>{{ with .Conn }}{{ .Channel }}{{ else }}—{{ end }}</td>
+<td>{{ with .Conn }}{{ .RSSI }} dBm{{ else }}—{{ end }}</td>
+<td>{{ len .BSS }}</td>
+<td>{{ ownscore . 24 }}</td><td>{{ ownscore . 5 }}</td><td>{{ gwavg . }}</td></tr>
+{{ end }}
+</table></div>
+</section>
+{{ end }}
+
+<footer>{{ t "rep.footer" }}</footer>
+</main>
+</body>
+</html>

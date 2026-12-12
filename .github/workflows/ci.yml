@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        if: runner.os != 'Windows'
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+      # На Linux собираются и тестируются только платформонезависимые пакеты:
+      # трей и платформенные сканеры требуют Windows/macOS.
+      - name: vet (portable packages)
+        if: runner.os == 'Linux'
+        run: go vet ./internal/scan/... ./internal/netcheck/... ./internal/analyze/... ./internal/store/... ./internal/report/... ./internal/i18n/... ./internal/app/...
+      - name: test (portable packages)
+        if: runner.os == 'Linux'
+        run: go test ./internal/scan/... ./internal/netcheck/... ./internal/analyze/... ./internal/store/... ./internal/report/... ./internal/i18n/... ./internal/app/...
+
+      - name: vet
+        if: runner.os != 'Linux'
+        run: go vet ./...
+      - name: test
+        if: runner.os != 'Linux'
+        run: go test ./...
+      - name: build
+        if: runner.os != 'Linux'
+        run: go build ./cmd/wanal
+
+  windows-exe:
+    name: windows exe (cross-build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...
+      - run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-H windowsgui -s -w" -o wanal.exe ./cmd/wanal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wanal-windows-amd64
+          path: wanal.exe
+
+  macos-app:
+    name: macOS .app
+    runs-on: macos-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: build/build-macos.sh ci
+      - run: ditto -c -k --keepParent "dist/macos/wanal.app" wanal-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wanal-macos-universal
+          path: wanal-macos.zip

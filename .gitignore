@@ -1,0 +1,5 @@
+/dist/
+/cmd/wanal/*.syso
+*.exe
+*.test
+.DS_Store

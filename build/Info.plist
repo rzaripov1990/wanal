@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>wanal</string>
+	<key>CFBundleDisplayName</key><string>wanal</string>
+	<key>CFBundleIdentifier</key><string>io.github.rzaripov1990.wanal</string>
+	<key>CFBundleExecutable</key><string>wanal</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleVersion</key><string>@VERSION@</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<!-- Только значок в строке меню, без иконки в Dock. -->
+	<key>LSUIElement</key><true/>
+	<key>NSHighResolutionCapable</key><true/>
+	<!-- Без доступа к геолокации macOS 14+ не отдаёт SSID/BSSID сетей. Геолокация никуда не передаётся. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>wanal нужен доступ к геолокации, чтобы macOS показала имена Wi-Fi сетей и каналы вокруг. Местоположение не определяется и никуда не передаётся.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>wanal нужен доступ к геолокации, чтобы macOS показала имена Wi-Fi сетей и каналы вокруг. Местоположение не определяется и никуда не передаётся.</string>
+</dict>
+</plist>
