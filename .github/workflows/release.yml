@@ -1,0 +1,78 @@
+name: Release
+
+# Релиз создаётся при пуше тега вида v1.0.0 (или вручную для существующего тега).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Существующий тег для релиза (например v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Windows (.exe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test ./internal/scan/... ./internal/netcheck/... ./internal/analyze/... ./internal/store/... ./internal/report/... ./internal/i18n/... ./internal/app/...
+      # Иконка и манифест через go-winres, затем amd64 и arm64.
+      - run: build/build-windows.sh "${TAG}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/windows/*.exe
+
+  macos:
+    name: macOS (.app, universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test ./...
+      - run: build/build-macos.sh "${TAG}"
+      - run: ditto -c -k --keepParent "dist/macos/wanal.app" wanal-macos-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: wanal-macos-universal.zip
+
+  publish:
+    name: Publish release
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        working-directory: artifacts
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* --title "wanal $TAG" --generate-notes \
+              --notes "Windows: скачайте .exe (amd64 для обычных ПК, arm64 для ARM). macOS: распакуйте zip, первый запуск через ПКМ → Открыть, затем разрешите геолокацию. Контрольные суммы в SHA256SUMS.txt."
+          fi
